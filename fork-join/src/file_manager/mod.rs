@@ -1,1 +1,1 @@
-mod funcs;
+pub(crate) mod funcs;
