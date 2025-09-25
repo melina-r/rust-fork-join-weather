@@ -1,5 +1,25 @@
 use crate::file_manager::FileParameters;
 use std::fs::File;
+use std::collections::HashMap;
+use std::io::{BufRead, Seek};
+
+/// Representa los diferentes tipos de valores que pueden aparecer en los datos CSV.
+#[derive(Debug, Clone)]
+pub enum CsvValue {
+    Text(String),
+    Integer(i32),
+    Float(f64),
+}
+
+impl CsvValue {
+    pub fn to_string(&self) -> String {
+        match self {
+            CsvValue::Text(s) => s.clone(),
+            CsvValue::Integer(i) => i.to_string(),
+            CsvValue::Float(f) => f.to_string(),
+        }
+    }
+}
 
 /// Crea un struct FileParameters para cada archivo del vector recibido.
 ///
@@ -124,4 +144,128 @@ pub fn preprocess_files(files: Vec<&str>, cant_threads: usize) -> Vec<Vec<FilePa
     }
 
     files_threads
+}
+
+/// Procesa una línea de datos CSV y extrae los campos relevantes en un HashMap con tipos apropiados.
+///
+/// Esta función toma una línea de texto en formato CSV y la divide en columnas,
+/// extrayendo información específica sobre estaciones meteorológicas como ubicación,
+/// fecha, dirección del viento, velocidad del viento, precipitación y temperatura.
+/// Los valores se convierten a sus tipos apropiados (enteros, flotantes o texto).
+///
+/// # Formato de línea CSV
+/// 
+/// La línea CSV debe tener el siguiente formato con 12 columnas separadas por comas:
+/// 0. `number_sta` - número de estación (texto)
+/// 1. `lat` - latitud de la estación (float)
+/// 2. `lon` - longitud de la estación (float)
+/// 3. `height_sta` - altura de la estación (float)
+/// 4. `date` - fecha en formato "YYYY-MM-DD HH:mm:ss" (texto)
+/// 5. `dd` - dirección del viento en grados (float)
+/// 6. `ff` - velocidad del viento [m/s] (float)
+/// 7. `precip` - precipitación [kg/m²] (float)
+/// 8. `hu` - humedad [%] (float)
+/// 9. `td` - temperatura del punto de rocío [K] (float)
+/// 10. `t` - temperatura [K] (float)
+/// 11. `psl` - presión a nivel del mar [Pa] (float)
+///
+/// # Argumentos
+///
+/// * `line` - Una referencia a string que contiene una línea de datos CSV.
+///
+/// # Retorna
+///
+/// Un `HashMap<&str, CsvValue>` que contiene los siguientes campos extraídos con sus tipos apropiados:
+/// - `"station"` - Número de estación (texto)
+/// - `"lat"` - Latitud de la estación (float)
+/// - `"lon"` - Longitud de la estación (float)
+/// - `"date"` - Fecha de la medición (texto)
+/// - `"wind_direction"` - Dirección del viento en grados (float)
+/// - `"wind_speed"` - Velocidad del viento en m/s (float)
+/// - `"precipitation"` - Precipitación en kg/m² (float)
+/// - `"temperature"` - Temperatura en K (float)
+///
+/// # Ejemplo
+///
+/// ```
+/// let line = "STATION1,40.7128,-74.0060,10,2023-01-01 12:00:00,180,15.5,0.0,65,273.15,298.15,101325";
+/// let data = process_line(line);
+/// if let Some(CsvValue::Text(station)) = data.get("station") {
+///     assert_eq!(station, "STATION1");
+/// }
+/// if let Some(CsvValue::Float(temp)) = data.get("temperature") {
+///     assert_eq!(*temp, 298.15);
+/// }
+/// ```
+///
+/// # Errores
+///
+/// Si algún valor no puede ser parseado al tipo esperado, se utilizará un valor por defecto:
+/// - Para flotantes: `0.0`
+/// - Para enteros: `0`
+/// - Para texto: `""` (cadena vacía)
+///
+/// Si la línea no contiene suficientes columnas, se retornará un `HashMap` vacío.
+pub fn process_line(line: &str) -> HashMap<&str, CsvValue> {
+    let columns: Vec<&str> = line.split(',').collect();
+    if columns.len() < 11 {
+        return HashMap::new();
+    }
+
+    let mut result = HashMap::new();
+    
+    let parse_float = |s: &str| -> f64 {
+        s.trim().parse::<f64>().unwrap_or(0.0)
+    };
+    
+    result.insert("station", CsvValue::Text(columns[0].to_string()));
+    result.insert("lat", CsvValue::Float(parse_float(columns[1])));
+    result.insert("lon", CsvValue::Float(parse_float(columns[2])));
+    result.insert("date", CsvValue::Text(columns[4].to_string()));
+    result.insert("wind_direction", CsvValue::Float(parse_float(columns[5])));
+    result.insert("wind_speed", CsvValue::Float(parse_float(columns[6])));
+    result.insert("precipitation", CsvValue::Float(parse_float(columns[7])));
+    result.insert("temperature", CsvValue::Float(parse_float(columns[10])));
+    
+    result
+}
+
+pub fn process_files(files: &Vec<FileParameters>) {
+    let mut precip_total = 0.0;
+    for file_info in files {
+        println!("Processing file: {}", file_info.path);
+
+        let file = File::open(&file_info.path).expect("Unable to open file");
+        let mut reader = std::io::BufReader::new(file);
+        reader.seek(std::io::SeekFrom::Start(file_info.start_byte)).expect("Unable to seek");
+
+        let mut buffer = String::new();
+        let mut current_pos = file_info.start_byte;
+        while current_pos < file_info.end_byte {
+            buffer.clear();
+            let bytes_read = reader.read_line(&mut buffer).expect("Unable to read line");
+            if bytes_read == 0 {
+                break; // EOF
+            }
+            current_pos += bytes_read as u64;
+            let data = process_line(buffer.trim());
+            if data.is_empty() {
+                continue;
+            }
+            if let Some(CsvValue::Float(precip)) = data.get("precipitation") {
+                precip_total += precip;
+            }
+            println!("{:?}", data);
+
+            /*
+            Acá debería ir la lógica para procesar los datos extraídos.
+            agregar la temperatura a un acymulador por mes y estación
+            chequear si la velocidad del viento es mayor a la máxima registrada para esta estación
+            registrar la precipitación para la región correspondiente
+
+            */
+
+        }
+    }
+    println!("Total precipitation: {}", precip_total);
 }
