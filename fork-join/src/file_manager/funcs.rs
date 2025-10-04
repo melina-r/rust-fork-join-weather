@@ -1,9 +1,13 @@
 use std::collections::HashMap;
-use rayon::iter::ParallelIterator;
+use rayon::iter::{FlatMap, Map, ParallelIterator};
 use crate::file_manager::FileParameters;
 use std::fs::File;
-use std::io::{BufRead, BufReader, Seek, SeekFrom};
+use std::io::{BufRead, BufReader, Seek, SeekFrom, Write};
+use std::thread;
 use rayon::prelude::{IntoParallelRefIterator, ParallelBridge};
+use rayon::slice::Iter;
+use crate::data_analysis::data_structures::WeatherData;
+use crate::data_analysis::funcs::{csv_to_record, merge_records, proccess_record};
 
 /// Crea un struct FileParameters para cada archivo del vector recibido.
 ///
@@ -131,33 +135,64 @@ pub fn preprocess_files(files: Vec<&str>, cant_threads: usize) -> Vec<Vec<FilePa
 }
 
 
-pub fn process_files(files_params: Vec<Vec<FileParameters>>) -> usize {
+
+/*pub fn process_files(files_params: Vec<Vec<FileParameters>>) -> WeatherData {
     files_params.par_iter().flat_map(
         |file_params| {
             let mut lines = Vec::new();
             for file_param in file_params {
-                println!("Processing file: {} - from {} to {}", file_param.path, file_param.start_byte, file_param.end_byte);
-                let mut file = File::open((file_param.path).as_str()).unwrap();
-                file.seek(SeekFrom::Start(file_param.start_byte)).unwrap();
-                let mut reader = BufReader::new(file);
-                while (reader.stream_position().unwrap() < file_param.end_byte) {
-                    let mut line = String::new();
-                    let bytes_read = reader.read_line(&mut line).unwrap();
-                    if bytes_read == 0 {
-                        break; // EOF reached
+                let thread_id = thread::current().id();
+                println!("Thread {:?} processing file: {} from byte {} to byte {}", thread_id, file_param.path, file_param.start_byte, file_param.end_byte);
+                // Lectura de los archivos para obtener las líneas
+                if let Ok(file) = File::open(&file_param.path) {
+                    let mut reader = BufReader::new(file);
+                    if reader.seek(SeekFrom::Start(file_param.start_byte)).is_ok() {
+                        let mut buffer = String::new();
+                        while (reader.stream_position().unwrap() < file_param.end_byte) {
+                            buffer.clear();
+                            if reader.read_line(&mut buffer).is_ok() {
+                                if !buffer.trim().is_empty() {
+                                    lines.push(buffer.trim().to_string());
+                                }
+                            } else {
+                                break;
+                            }
+                        }
                     }
-                    lines.push(line);
                 }
             }
             lines
         }
     ).map(
         |line| {
-            // Aquí puedes procesar cada línea como desees
-            1
+            // Parseo de cada linea csv y análisis de datos
+            println!("Processing line: {} in thread {:?}", &line, thread::current().id());
+            let record = csv_to_record(&line);
+            if let Some(_rec) = record {
+                proccess_record(&_rec)
+            } else {
+                println!("Failed to parse line: {}", &line);
+                WeatherData {
+                    extreme_temps: HashMap::new(),
+                    precipitation_accum: HashMap::new(),
+                    monthly_avg_temps: HashMap::new(),
+                }
+            }
         }
     ).reduce(
-        || 0,
-        |a, b| a + b
+        || WeatherData {
+            extreme_temps: HashMap::new(),
+            precipitation_accum: HashMap::new(),
+            monthly_avg_temps: HashMap::new(),
+        },
+        |mut acc, data| {
+            println!("Merging partial results: {:#?} with {:#?}", acc, data);
+            // Aquí se combinarían los resultados parciales en `acc`
+            // Combinar extreme_temps
+            merge_records(&mut acc, &data);
+
+            println!("Merged results: {:#?}", acc);
+            acc
+        }
     )
-}
+}*/

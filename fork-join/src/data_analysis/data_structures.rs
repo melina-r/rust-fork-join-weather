@@ -1,3 +1,4 @@
+use std::fmt;
 use serde::Deserialize;
 use chrono::NaiveDate;
 
@@ -15,6 +16,8 @@ pub struct WeatherRecord {
     pub elevation: f64,
 }
 
+#[derive(Eq, Hash, PartialEq)]
+#[derive(Debug, Clone, Copy)]
 pub enum Region {
     Northwest, // lat >= 40 and lon < -100
     Southwest, // lat < 40 and lon < -100
@@ -22,22 +25,28 @@ pub enum Region {
     Southeast  // lat < 40 and lon >= -100
 }
 
+// Fechas de las temperaturas extremas máxima y mínima para una estación <- HashMap<StationID, ExtremeTemperature>
+#[derive(Debug)]
 pub struct ExtremeTemperature {
     pub date_max: NaiveDate,
     pub date_min: NaiveDate,
     pub max_temperature: f64,
     pub min_temperature: f64,
 }
-pub struct PrecipitationAccumulation {
-    pub region: Region,
-    pub total_precipitation: f64,
-    pub year: u8,
+
+
+// Temperatura promedio mensual por región, mes y año <- HashMap<(Region, Year, Month), MonthlyAverageTemperature>
+
+#[derive(Debug)]
+pub struct TemperatureRecord {
+    pub acc_tmax: f64,
+    pub acc_tmin: f64,
+    pub count: u32,
 }
 
-pub struct MonthlyAverageTemperature {
-    pub region: Region,
-    pub month: u8,
-    pub year: u8,
-    pub average_tmax: f64,
-    pub average_tmin: f64,
+#[derive(Debug)]
+pub struct WeatherData {
+    pub extreme_temps: std::collections::HashMap<String, ExtremeTemperature>, // StationID: ExtremeTemperature
+    pub precipitation_accum: std::collections::HashMap<(Region, u16), f64>, // (Region, Year): PrecipitationAccumulation
+    pub monthly_avg_temps: std::collections::HashMap<(Region, u16, u8), TemperatureRecord>, // (Region, Year, Month): TemperatureRecord
 }
