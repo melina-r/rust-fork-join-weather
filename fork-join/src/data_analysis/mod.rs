@@ -1,2 +1,2 @@
-mod data_structures;
-mod funcs;
+pub mod data_structures;
+pub mod funcs;
