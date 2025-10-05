@@ -28,25 +28,41 @@ pub enum Region {
 // Fechas de las temperaturas extremas máxima y mínima para una estación <- HashMap<StationID, ExtremeTemperature>
 #[derive(Debug)]
 pub struct ExtremeTemperature {
-    pub date_max: NaiveDate,
-    pub date_min: NaiveDate,
-    pub max_temperature: f64,
-    pub min_temperature: f64,
+    pub max_temperatures: Vec<ExtremeTemperatureEntry>,
+    pub min_temperatures: Vec<ExtremeTemperatureEntry>,
 }
 
+#[derive(Debug)]
+#[derive(Clone)]
+pub struct ExtremeTemperatureEntry {
+    pub date: NaiveDate,
+    pub temperature: f64,
+    pub id: String,
+}
 
-// Temperatura promedio mensual por región, mes y año <- HashMap<(Region, Year, Month), MonthlyAverageTemperature>
+impl PartialEq<Self> for ExtremeTemperatureEntry {
+    fn eq(&self, other: &Self) -> bool {
+        self.temperature == other.temperature
+    }
+}
 
+impl PartialOrd for ExtremeTemperatureEntry {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        self.temperature.partial_cmp(&other.temperature)
+    }
+}
+
+// Temperatura promedio mensual por región, mes y año <- HashMap<(Region, Year, Month), TemperaturesRecords>
 #[derive(Debug)]
 pub struct TemperatureRecord {
-    pub acc_tmax: f64,
-    pub acc_tmin: f64,
+    pub total_tmax: f64,
+    pub total_tmin: f64,
     pub count: u32,
 }
 
 #[derive(Debug)]
 pub struct WeatherData {
-    pub extreme_temps: std::collections::HashMap<String, ExtremeTemperature>, // StationID: ExtremeTemperature
+    pub extreme_temps: ExtremeTemperature,
     pub precipitation_accum: std::collections::HashMap<(Region, u16), f64>, // (Region, Year): PrecipitationAccumulation
-    pub monthly_avg_temps: std::collections::HashMap<(Region, u16, u8), TemperatureRecord>, // (Region, Year, Month): TemperatureRecord
+    pub monthly_avg_temps: std::collections::HashMap<(Region, u8), TemperatureRecord>, // HashMap<TemperatureRecord>
 }
