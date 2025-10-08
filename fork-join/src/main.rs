@@ -1,4 +1,4 @@
-use crate::file_manager::funcs::process_files;
+use crate::file_manager::files::process_files;
 use crate::utils::funcs::{
     append_benchmark_csv, configure_rayon_threads, get_files_from_directory, save_results,
 };

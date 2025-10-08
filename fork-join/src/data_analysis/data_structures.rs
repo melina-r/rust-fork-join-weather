@@ -32,7 +32,6 @@ impl Display for Region {
     }
 }
 
-// Temperatura promedio mensual por región, mes y año <- HashMap<(Region, Year, Month), TemperaturesRecords>
 #[derive(Debug)]
 pub struct TemperatureRecord {
     pub total_tmax: f64,
@@ -43,5 +42,5 @@ pub struct TemperatureRecord {
 #[derive(Debug)]
 pub struct WeatherData {
     pub precipitation_accum: std::collections::HashMap<(Region, u16), f64>, // (Region, Year): PrecipitationAccumulation
-    pub monthly_avg_temps: std::collections::HashMap<(Region, u8), TemperatureRecord>, // HashMap<TemperatureRecord>
+    pub monthly_avg_temps: std::collections::HashMap<(Region, u8), TemperatureRecord>, // (Region, Month): TemperatureRecord
 }
