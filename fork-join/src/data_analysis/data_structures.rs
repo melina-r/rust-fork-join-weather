@@ -1,9 +1,8 @@
-use chrono::NaiveDate;
 use serde::Deserialize;
+use std::fmt::Display;
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct WeatherRecord {
-    pub id: String,
     #[serde(rename = "DATE")]
     pub date: String,
     pub tmax: Option<f64>,
@@ -21,29 +20,15 @@ pub enum Region {
     Southeast, // lat < 40 and lon >= -100
 }
 
-// Fechas de las temperaturas extremas máxima y mínima para una estación <- HashMap<StationID, ExtremeTemperature>
-#[derive(Debug)]
-pub struct ExtremeTemperature {
-    pub max_temperatures: Vec<ExtremeTemperatureEntry>,
-    pub min_temperatures: Vec<ExtremeTemperatureEntry>,
-}
-
-#[derive(Debug, Clone)]
-pub struct ExtremeTemperatureEntry {
-    pub date: NaiveDate,
-    pub temperature: f64,
-    pub id: String,
-}
-
-impl PartialEq<Self> for ExtremeTemperatureEntry {
-    fn eq(&self, other: &Self) -> bool {
-        self.temperature == other.temperature
-    }
-}
-
-impl PartialOrd for ExtremeTemperatureEntry {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        self.temperature.partial_cmp(&other.temperature)
+impl Display for Region {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let region_str = match self {
+            Region::Northwest => "Northwest",
+            Region::Southwest => "Southwest",
+            Region::Northeast => "Northeast",
+            Region::Southeast => "Southeast",
+        };
+        write!(f, "{}", region_str)
     }
 }
 
@@ -57,7 +42,6 @@ pub struct TemperatureRecord {
 
 #[derive(Debug)]
 pub struct WeatherData {
-    //pub extreme_temps: ExtremeTemperature,
     pub precipitation_accum: std::collections::HashMap<(Region, u16), f64>, // (Region, Year): PrecipitationAccumulation
     pub monthly_avg_temps: std::collections::HashMap<(Region, u8), TemperatureRecord>, // HashMap<TemperatureRecord>
 }

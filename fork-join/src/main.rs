@@ -17,15 +17,15 @@ fn main() {
     } else {
         4
     };
-
-    let files = get_files_from_directory("data");
     configure_rayon_threads(threads);
+
+    let files = get_files_from_directory("data/");
 
     let start = Instant::now();
     let result = process_files(files);
     let duration = start.elapsed();
 
-    save_results(result, "results.txt");
+    save_results(result, "results.json");
     append_benchmark_csv(threads, duration.as_secs_f64(), "benchmark.csv");
     println!("El código tardó: {:?}", duration);
 }

@@ -1,64 +1,62 @@
 use crate::data_analysis::data_structures::{WeatherData, WeatherRecord};
+use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::fs;
 use std::fs::OpenOptions;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 
 pub fn save_results(data: WeatherData, result_path: &str) {
-    if !Path::new(result_path).exists() {
-        fs::File::create(result_path).unwrap();
-    }
-    let mut file = OpenOptions::new()
-        .write(true)
-        .truncate(true)
-        .open(result_path)
-        .unwrap();
-
-    //Guardar los resultados de temperaturas extremas
-    // for temp in &data.extreme_temps.max_temperatures {
-    //     let output = format!(
-    //         "Max temperature: {} on date: {} in station: {}\n",
-    //         temp.temperature, temp.date, temp.id
-    //     );
-    //     file.write_all(output.as_bytes()).unwrap();
-    // }
-    //
-    // for temp in &data.extreme_temps.min_temperatures {
-    //     let output = format!(
-    //         "Min temperature: {} on date: {} in station: {}\n",
-    //         temp.temperature, temp.date, temp.id
-    //     );
-    //     file.write_all(output.as_bytes()).unwrap();
-    // }
-
-    let mut max_precipitation = std::collections::HashMap::new();
-
-    // Guardar los resultados de acumulado de precipitación anual por región
+    // Construir precipitation_accum
+    let mut max_precipitation: HashMap<String, (u16, f64)> = HashMap::new();
     for ((region, year), prcp) in &data.precipitation_accum {
-        let entry = max_precipitation.entry(region).or_insert((year, prcp));
-        if prcp > entry.1 {
-            *entry = (year, prcp);
+        let entry = max_precipitation
+            .entry(region.to_string().clone())
+            .or_insert((*year, *prcp));
+        if prcp > &entry.1 {
+            *entry = (*year, *prcp);
         }
     }
-    for (region, (year, prcp)) in max_precipitation {
-        let output = format!(
-            "Max precipitation in region {:?} was {} in year {}\n",
-            region, prcp, year
-        );
-        file.write_all(output.as_bytes()).unwrap();
-    }
+    let precipitation_accum: Value = json!(
+        max_precipitation
+            .iter()
+            .map(|(region, (year, prcp))| {
+                (region.clone(), json!({"year": year, "precipitation": prcp}))
+            })
+            .collect::<HashMap<_, _>>()
+    );
 
-    // Guardar los resultados de temperatura promedio mensual
-
+    // Construir monthly_avg_temps
+    let mut monthly_avg_temps: HashMap<String, HashMap<String, Value>> = HashMap::new();
     for ((region, month), temp_record) in &data.monthly_avg_temps {
         let avg_tmax = temp_record.total_tmax / temp_record.count as f64;
         let avg_tmin = temp_record.total_tmin / temp_record.count as f64;
-        let output = format!(
-            "Average temp for region {:?} in month {}: Max: {}, Min: {}\n",
-            region, month, avg_tmax, avg_tmin
-        );
-        file.write_all(output.as_bytes()).unwrap();
+        monthly_avg_temps
+            .entry(region.to_string().clone())
+            .or_default()
+            .insert(
+                month.to_string(),
+                json!({"avg_tmax": avg_tmax, "avg_tmin": avg_tmin}),
+            );
     }
+    let monthly_avg_temps_json: serde_json::Value = json!(
+        monthly_avg_temps
+            .iter()
+            .map(|(region, months)| { (region.clone(), months) })
+            .collect::<HashMap<_, _>>()
+    );
+
+    // Unir todo y guardar
+    let result_json = json!({
+        "precipitation_accum": precipitation_accum,
+        "monthly_avg_temps": monthly_avg_temps_json
+    });
+
+    fs::write(
+        result_path,
+        serde_json::to_string_pretty(&result_json).unwrap(),
+    )
+    .unwrap();
 }
 
 pub fn csv_to_record(line: &str) -> Option<WeatherRecord> {
@@ -66,21 +64,20 @@ pub fn csv_to_record(line: &str) -> Option<WeatherRecord> {
     if parts.len() != 9 {
         return None;
     }
-
     // En la documentación se indica que las temperaturas, precipitaciones y evapotranspiración están escaladas a decimas de mm/°C por lo tanto divido por 10 para obtener un valor más útil
     fn parse_and_scale(value: &str, scale: f64) -> Option<f64> {
         value.parse::<f64>().ok().map(|v| v / scale)
     }
-
-    Some(WeatherRecord {
-        id: parts[0].to_string(),
+    // ID,DATE,TMAX,TMIN,EVAP,PRCP,Latitude,Longitude,Elevation
+    let record = WeatherRecord {
         date: parts[1].to_string(),
         tmax: parse_and_scale(parts[2], 10.0),
         tmin: parse_and_scale(parts[3], 10.0),
         prcp: parse_and_scale(parts[5], 10.0),
-        latitude: parts[6].parse::<f64>().ok()?,
-        longitude: parts[7].parse::<f64>().ok()?,
-    })
+        latitude: parts[6].parse::<f64>().unwrap_or(f64::NAN),
+        longitude: parts[7].parse::<f64>().unwrap_or(f64::NAN),
+    };
+    Some(record)
 }
 
 pub fn get_files_from_directory(dir_path: &str) -> Vec<String> {

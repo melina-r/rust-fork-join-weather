@@ -1,4 +1,4 @@
-use crate::data_analysis::data_structures::{ExtremeTemperature, WeatherData};
+use crate::data_analysis::data_structures::WeatherData;
 use crate::data_analysis::funcs::{merge_records, proccess_record};
 use crate::utils::funcs::csv_to_record;
 use rayon::iter::ParallelIterator;
@@ -36,10 +36,6 @@ fn process_line(line: String) -> WeatherData {
         proccess_record(&_rec)
     } else {
         WeatherData {
-            // extreme_temps: ExtremeTemperature {
-            //     max_temperatures: Vec::new(),
-            //     min_temperatures: Vec::new(),
-            // },
             precipitation_accum: HashMap::new(),
             monthly_avg_temps: HashMap::new(),
         }
@@ -49,10 +45,6 @@ fn process_line(line: String) -> WeatherData {
 fn process_lines(lines: crossbeam::channel::Receiver<String>) -> WeatherData {
     lines.into_iter().par_bridge().map(process_line).reduce(
         || WeatherData {
-            // extreme_temps: ExtremeTemperature {
-            //     max_temperatures: Vec::new(),
-            //     min_temperatures: Vec::new(),
-            // },
             precipitation_accum: HashMap::new(),
             monthly_avg_temps: HashMap::new(),
         },
