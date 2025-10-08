@@ -2,9 +2,20 @@ use crate::data_analysis::data_structures::{
     Region, TemperatureRecord, WeatherData, WeatherRecord,
 };
 
+/// Parsea la fecha en formato "MM/DD/YYYY" y devuelve `Some((Año, Mes))`
+/// Si el formato es incorrecto, devuelve `None`
+///
+/// # Ejemplos
+/// ```
+/// let date = "12/31/2020";
+/// let result = parse_date(date);
+/// assert_eq!(result, Some((2020, 12)));
+/// let invalid_date = "31/12/2020";
+/// let result = parse_date(invalid_date);
+/// assert_eq!(result, None);
+/// ```
 #[inline(always)]
 fn parse_date(date: &str) -> Option<(u16, u8)> {
-    // Busca las posiciones de las barras
     let parts: Vec<&str> = date.split('/').collect();
     if parts.len() != 3 {
         return None;
@@ -14,6 +25,17 @@ fn parse_date(date: &str) -> Option<(u16, u8)> {
     Some((year, month))
 }
 
+/// Determina la región geográfica basada en latitud y longitud.
+/// - Northwest: lat >= 40 and lon < -100
+/// - Southwest: lat < 40 and lon < -100
+/// - Northeast: lat >= 40 and lon >= -100
+/// - Southeast: lat < 40 and lon >= -100
+///
+/// # Ejemplos
+/// ```
+/// let region = get_region(45.0, -120.0);
+/// assert_eq!(region, Region::Northwest);
+/// ```
 fn get_region(lat: f64, lon: f64) -> Region {
     if lon < -100.0 {
         if lat >= 40.0 {
@@ -28,6 +50,12 @@ fn get_region(lat: f64, lon: f64) -> Region {
     }
 }
 
+/// Actualiza el acumulado de precipitación anual por región en `records`.
+/// Si el registro no tiene fecha o precipitación, no hace nada.
+///
+/// # Parametros
+/// - `record`: Registro de datos meteorológicos de una observación del dataset.
+/// - `records`: Estructura donde se almacenan los resultados acumulados de todas las observaciones.
 pub fn update_precipitation(record: &WeatherRecord, records: &mut WeatherData) {
     let region = get_region(record.latitude, record.longitude);
 
@@ -40,6 +68,13 @@ pub fn update_precipitation(record: &WeatherRecord, records: &mut WeatherData) {
     }
 }
 
+/// Guarda las temperaturas registradas en `record` dentro del conjunto que le corresponda según
+/// region y mes dentro de `records`.
+/// Si el registro no tiene fecha, tmax o tmin, no hace nada.
+///
+/// # Parametros
+/// - `record`: Registro de datos meteorológicos de una observación del dataset.
+/// - `records`: Estructura donde se almacenan los resultados acumulados de todas las observaciones.
 pub fn update_avg_temps(record: &WeatherRecord, records: &mut WeatherData) {
     let region = get_region(record.latitude, record.longitude);
 
@@ -61,6 +96,14 @@ pub fn update_avg_temps(record: &WeatherRecord, records: &mut WeatherData) {
     }
 }
 
+/// Procesa un registro de datos meteorológicos y actualiza las estructuras de datos
+/// correspondientes a acumulado de precipitación anual por región y temperatura promedio mensual
+/// por región, mes y año.
+/// Si el registro no tiene fecha, latitud, longitud o no tiene datos de tmax, tmin o prcp,
+/// devuelve estructuras vacías.
+///
+/// # Parametros
+/// - `record`: Registro de datos meteorológicos de una observación del dataset.
 pub fn proccess_record(record: &WeatherRecord) -> WeatherData {
     if record.date.is_empty()
         || record.latitude.is_nan()
@@ -86,6 +129,8 @@ pub fn proccess_record(record: &WeatherRecord) -> WeatherData {
     records
 }
 
+/// Combina los datos de precipitación de `other` en `main`, sumando los valores
+/// de las regiones y años iguales.
 pub fn merge_precipitation_records(main: &mut WeatherData, other: &WeatherData) {
     for ((region, year), prcp) in &other.precipitation_accum {
         let entry = main
@@ -96,6 +141,8 @@ pub fn merge_precipitation_records(main: &mut WeatherData, other: &WeatherData) 
     }
 }
 
+/// Combina los datos de temperatura promedio mensual de `other` en `main`, sumando
+/// los acumulados y contadores de las regiones, años y meses iguales.
 pub fn merge_avg_temps(main: &mut WeatherData, other: &WeatherData) {
     for ((region, month), temp_record) in &other.monthly_avg_temps {
         let entry = main

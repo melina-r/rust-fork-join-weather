@@ -11,34 +11,34 @@ Para esto, se investigaron distintos datasets en Kaggle y finalmente se seleccio
 ) que contiene observaciones meteorológicas diarias de distintas estaciones en los Estados Unidos. El mismo tiene un tamaño de 8.37GB y es de tipo estructurado, con datos separados por comas.
 
 Los campos que contiene son:
-- [0] **ID**: Código de identificación de la estación que identifica de forma única cada estación meteorológica.
-- [1] **DATE**: Fecha del registro en formato MM-DD-AAAA.
-- [2] **TMAX**: Temperatura máxima medida en décimas de grados Celsius.
-- [3] **TMIN**: Temperatura mínima medida en décimas de grados Celsius.
-- [4] **EVAP**: Evaporación del agua de un tanque evaporimétrico medida en décimas de milímetros.
-- [5] **PRCP**: Precipitación medida en décimas de milímetros.
-- [6] **Latitude**: Coordenadas de latitud de la estación meteorológica en grados decimales.
-- [7] **Longitude**: Coordenadas de longitud de la estación meteorológica en grados decimales.
-- [8] **Elevation**: Altitud de la estación meteorológica medida en metros. Los valores que faltan se indican como -999.9.
+- **ID**: Código de identificación de la estación que identifica de forma única cada estación meteorológica.
+- **DATE**: Fecha del registro en formato MM-DD-AAAA.
+- **TMAX**: Temperatura máxima medida en décimas de grados Celsius.
+- **TMIN**: Temperatura mínima medida en décimas de grados Celsius.
+- **EVAP**: Evaporación del agua de un tanque evaporimétrico medida en décimas de milímetros.
+- **PRCP**: Precipitación medida en décimas de milímetros.
+- **Latitude**: Coordenadas de latitud de la estación meteorológica en grados decimales.
+- **Longitude**: Coordenadas de longitud de la estación meteorológica en grados decimales.
+- **Elevation**: Altitud de la estación meteorológica medida en metros. Los valores que faltan se indican como -999.9.
 
 Para el análisis realizado se seleccionaron las columnas DATE, TMAX, TMIN, PRCP, Latitude y Longitude.
 
 Para las temperaturas y la precipitación, se dividieron los valores por 10 para obtener los valores en grados Celsius y milímetros respectivamente.
 
 Además, para agregar un nivel extra de complejidad a los datos sin sobrecargar demasiado el procesamiento, se dividió arbitrariamente el mapa de Estados Unidos en 4 regiones:
-- _Northwest_: latitude >= 40 and longitude < -100
-- _Southwest_: latitude < 40 and longitude < -100
-- _Northeast_: latitude >= 40 and longitude >= -100
-- _Southeast_: latitude < 40 and longitude >= -100
+- _Northwest_: lat >= 40 && long < -100
+- _Southwest_: lat < 40 && long < -100
+- _Northeast_: lat >= 40 && long >= -100
+- _Southeast_: lat < 40 && long >= -100
 
 ### Transformaciones realizadas
 
 - **Año con mayor acumulación de precipitación por región** \
-    Para cada una de las regiones definidas se guardó la precipitación registrada en cada línea del dataset, agrupando por año. Luego, para cada región se seleccionó el año con mayor precipitación acumulada. \
+    Para cada una de las regiones definidas se guardó la precipitación registrada en cada línea del dataset, agrupando por año. Luego, para cada región se seleccionó el año con mayor precipitación acumulada. 
 - **Temperatura promedio mensual por región** \
-    Para cada una de las regiones definidas se guardó la temperatura máxima y mínima registrada en cada línea del dataset, agrupando por mes. Luego, para cada región y mes se calculó la temperatura promedio como el promedio de las temperaturas máximas y mínimas registradas en ese mes. \
+    Para cada una de las regiones definidas se guardó la temperatura máxima y mínima registrada en cada línea del dataset, agrupando por mes. Luego, para cada región y mes se calculó la temperatura promedio como el promedio de las temperaturas máximas y mínimas registradas en ese mes. 
 
-Inicialmente también se consideró analizar las estaciones con mayor temperatura máxima y mínima promedio anual, pero se descartó para no sobrecargar el procesamiento ya que implicaba guardar las temperaturas de cada estación y aplicar un ordenamiento o búsqueda lineal para cada estación. Tras eliminar esta transformación, el tiempo de procesamiento se redujo considerablemente.
+Inicialmente también se consideró realizar una transformación que permita conocer las mayores/menores temperaturas registradas en cualquier momento de la historia para cada estación, pero se descartó para no sobrecargar el procesamiento ya que implicaba guardar las temperaturas de cada estación y aplicar un ordenamiento o búsqueda lineal para cada estación. Tras eliminar esta transformación, el tiempo de procesamiento se redujo considerablemente.
 
 El resultado se guarda en el archivo "results.txt" con el siguiente formato:
 
@@ -63,7 +63,7 @@ El resultado se guarda en el archivo "results.txt" con el siguiente formato:
 ```
 ____
 ## Instrucciones para compilar y ejecutar
-1. Descargar el dataset desde [aquí](https://www.kaggle.com/datasets/nachiketkamod/weather-dataset-us) y descomprimir el archivo dentro de la carpeta `data` (crear la carpeta si no existe, debe estar al mismo nivel que `src`).
+1. Descargar el dataset desde [Kaggle](https://www.kaggle.com/datasets/nachiketkamod/weather-dataset-us) y descomprimir el archivo dentro de la carpeta `data` (crear la carpeta si no existe, el path de la misma deberá ser `2025-2c-tp1-melina-r/fork-join/data`).
 
 2. Navegar al directorio del proyecto:
 ```
@@ -86,7 +86,7 @@ ___
 
 ### Concurrencia
 
-Para la lectura de los archivos se utilizó la librería Crossbeam, en particular los canales no bloqueantes para la comunicación entre threads. De esta forma, un thread "productor" se encarga de leer los archivos y enviar las líneas leídas a través del canal a varios threads "consumidores" que procesan las líneas recibidas.
+Para la lectura de los archivos se utilizó la librería Crossbeam, en particular los canales _Multi-producer Multi-consumer_ que son una alternativa a los canales _mpsc_ de rust y prometen tener mejor rendimiento pero sobretodo permiten tener múltiples consumidores. De esta forma, un thread "productor" se encarga de leer los archivos y enviar las líneas leídas a través del canal a varios threads "consumidores" que procesan las líneas recibidas.
 
 Para los threads consumidores se utilizó la librería Rayon con la función `par_bridge` para convertir el receptor del canal en un iterador paralelo. De esta forma, cada thread puede procesar las líneas recibidas de forma concurrente.
 
@@ -127,7 +127,7 @@ Para medir los tiempos de ejecución se utilizó la librería `time` de Rust, mi
 | 12                  | 146.917851978s          |
 | 16                  | 149.78427661s           |  
 
-Como se observa en la tabla, el tiempo de ejecución disminuye al aumentar la cantidad de threads hasta 12, que es la cantidad de hilos físicos del procesador. A partir de ahí, el tiempo se mantiene relativamente estable, con una ligera variación que puede atribuirse a la sobrecarga de gestión de hilos y a la naturaleza del sistema operativo y otros procesos en ejecución.
+Como se observa en la tabla, el tiempo de ejecución disminuye al aumentar la cantidad de threads hasta 12, que es la cantidad de hilos físicos del procesador. A partir de ahí, el tiempo se mantiene relativamente estable, con una ligera variación que puede atribuirse a la sobrecarga de gestión de hilos y a que no es posible ejecutar más tareas paralelas que los hilos físicos.
 
 ### Uso de CPU y memoria
 
@@ -152,8 +152,6 @@ ___
 
 ## Conclusiones
 
-Este trabajo práctico permitió explorar y profundizar en distintos procedimientos de concurrencia en Rust con el fin de encontrar la mejor forma de procesar grandes volúmenes de datos de manera eficiente.
+Este trabajo práctico permitió explorar y profundizar en distintos procedimientos de concurrencia en Rust con el fin de encontrar la mejor forma de procesar grandes volúmenes de datos de manera eficiente. Pero sobretodo, permitió explorar y analizar el uso de distintas herramientas del lenguaje que pueden mejorar o empeorar el rendimiento de un programa de acuerdo a su uso.
 
-A través de la experimentación con distintas cantidades de threads, se pudo observar cómo la concurrencia puede mejorar significativamente el rendimiento del procesamiento de datos, reduciendo los tiempos de ejecución y optimizando el uso de recursos del sistema.
-
-Algo a destacar es que, al elegir la cantidad de threads, es importante considerar las características del hardware disponible, ya que un número excesivo de threads puede llevar a una sobrecarga de gestión y no necesariamente a una mejora en el rendimiento. 
+A través de la experimentación con distintas cantidades de threads, se pudo observar cómo la concurrencia puede mejorar significativamente el rendimiento del procesamiento de datos, reduciendo los tiempos de ejecución y optimizando el uso de recursos del sistema. Sin embargo, también se evidenció que hay configuraciones de threads óptimos para no sobrecargar el sistema con la creación de hilos.
