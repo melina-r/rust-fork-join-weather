@@ -1,28 +1,31 @@
-use std::time::Instant;
-use rayon::ThreadPoolBuilder;
 use crate::file_manager::funcs::process_files;
+use crate::utils::funcs::{
+    append_benchmark_csv, configure_rayon_threads, get_files_from_directory, save_results,
+};
+use std::env;
+use std::time::Instant;
 
-mod file_manager;
 mod data_analysis;
+mod file_manager;
+mod utils;
 
 fn main() {
+    let args: Vec<String> = env::args().collect();
+    // Número de threads a utilizar. Por defecto, 4.
+    let threads: usize = if args.len() >= 2 && args[1] == "--threads" {
+        args[2].parse().unwrap_or(4)
+    } else {
+        4
+    };
+    configure_rayon_threads(threads);
 
-    println!("Hello, world!");
+    let files = get_files_from_directory("data/");
+
     let start = Instant::now();
-
-    const THREADS: usize = 16;
-
-    ThreadPoolBuilder::new()
-        .num_threads(THREADS)
-        .build_global()
-        .unwrap();
-
-    let files = vec!["data/meteonet_smaller.csv".to_string()];
-
     let result = process_files(files);
-    println!("Total lines read: {:#?}", result);
-
     let duration = start.elapsed();
 
+    save_results(result, "results.json");
+    append_benchmark_csv(threads, duration.as_secs_f64(), "benchmark.csv");
     println!("El código tardó: {:?}", duration);
 }
