@@ -155,3 +155,14 @@ ___
 Este trabajo práctico permitió explorar y profundizar en distintos procedimientos de concurrencia en Rust con el fin de encontrar la mejor forma de procesar grandes volúmenes de datos de manera eficiente. Pero sobretodo, permitió explorar y analizar el uso de distintas herramientas del lenguaje que pueden mejorar o empeorar el rendimiento de un programa de acuerdo a su uso.
 
 A través de la experimentación con distintas cantidades de threads, se pudo observar cómo la concurrencia puede mejorar significativamente el rendimiento del procesamiento de datos, reduciendo los tiempos de ejecución y optimizando el uso de recursos del sistema. Sin embargo, también se evidenció que hay configuraciones de threads óptimos para no sobrecargar el sistema con la creación de hilos.
+
+
+### Posibilidades de mejora
+
+Como futuras mejoras del proyecto, se pueden considerar el agregado de múltiples datasets de ejemplo que proporcionen una visión general del análisis asi como también un análisis en detalle que permita observar a partir de qué cantidad de datos la concurrencia empieza a ser beneficiosa. Del mismo modo, se podría parametrizar la ejecución de cada transformación para permitir al usuario seleccionar cuáles desea ejecutar.
+
+Otro punto interesante sería analizar el uso de distintas estructuras de datos a las propuestas por esta implementación, quizás cambiar los HashMap por otras más eficientes.
+
+Por otro lado, se podría comparar el rendimiento de esta implementación con otras técnicas de concurrencia en Rust, para demostrar que efectivamente la técnica Fork-Join es la más adecuada para este tipo de procesamiento de datos.
+
+Finalmente, como detalle adicional, se podría implementar un sistema de logging para registrar el progreso del procesamiento y facilitar la depuración en caso de errores. También podría agregarse un formateo de salida más amigable para el usuario, con la posibilidad de agregar tiempos de ejecución promedio y estadísticas adicionales sobre el procesamiento.
